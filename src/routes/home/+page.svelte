@@ -1,219 +1,89 @@
 <script lang="ts">
-  /* ----------------------------------------------------
-     ★ スマホ誤操作防止（ズーム・スクロール・リロード防止）
-     ---------------------------------------------------- */
-  let lastTap = 0;
-  const preventDoubleTapZoom = (e: TouchEvent) => {
-    const now = Date.now();
-    if (now - lastTap < 300) {
-      e.preventDefault();
-    }
-    lastTap = now;
-  };
+	import { goto } from '$app/navigation';
+	import { getManagementOrder, getStudentIdParity } from '$lib/management';
 
-  const preventPinchZoom = (e: TouchEvent) => {
-    if (e.touches.length > 1) {
-      e.preventDefault();
-    }
-  };
+	let studentId = $state('');
+	let errorMessage = $state('');
 
-  let lastTouchY = 0;
-  const preventPullToRefresh = (e: TouchEvent) => {
-    const touchY = e.touches[0].clientY;
-    const scrollY = window.scrollY;
+	function startMatching(event: SubmitEvent) {
+		event.preventDefault();
+		const normalizedId = studentId.trim();
 
-    if (scrollY === 0 && touchY > lastTouchY) {
-      e.preventDefault();
-    }
-    lastTouchY = touchY;
-  };
+		if (!/^[a-zA-Z0-9]+$/.test(normalizedId)) {
+			errorMessage = '参加者ID（学籍番号）は英数字で入力してください。';
+			return;
+		}
 
-  import { onMount } from 'svelte';
-  onMount(() => {
-    window.addEventListener("touchend", preventDoubleTapZoom, { passive: false });
-    window.addEventListener("touchmove", preventPinchZoom, { passive: false });
-    window.addEventListener("touchmove", preventPullToRefresh, { passive: false });
-  });
+		const parity = getStudentIdParity(normalizedId);
+		if (!parity) {
+			errorMessage = '参加者ID（学籍番号）には数字を1文字以上含めてください。';
+			return;
+		}
 
-  /* ----------------------------------------------------
-     ★ ここから元の home ロジック
-     ---------------------------------------------------- */
-
-  import homeScene from './homescene.png';
-
-  let managementNumber = $state(1);
-
-  function selectManagementNumber(number) {
-    managementNumber = Number(number);
-    localStorage.setItem('managementNumber', String(number));
-    console.log(`管理番号を ${number} に変更しました`);
-  }
+		localStorage.setItem('studentId', normalizedId);
+		localStorage.setItem('studentIdParity', parity);
+		localStorage.setItem('managementOrder', JSON.stringify(getManagementOrder(parity)));
+		localStorage.setItem('managementNumber', '1');
+		goto('/matching');
+	}
 </script>
 
 <svelte:head>
-  <title>オセロAI対戦</title>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no" />
+	<title>オセロAI対戦 | はじめる</title>
+	<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+	<meta name="theme-color" content="#ffffff" />
 </svelte:head>
 
-<div class="home fade-in">
-  <div class="screen">
-    <img
-      src={homeScene}
-      alt="6×6 オセロ対戦ゲーム"
-      class="background-image"
-    />
+<main class="home">
+	<section class="card" aria-labelledby="page-title">
+		<h1 id="page-title">対戦をはじめよう</h1>
+		<p class="description">参加者ID（学籍番号）を入力してください。番号の偶奇に合わせて対戦順を設定します。</p>
 
-    <!-- 管理番号ボタン 1〜4 -->
-    <button
-      class={`management-button management-1 ${managementNumber === 1 ? 'selected' : ''}`}
-      onclick={() => selectManagementNumber(1)}
-      aria-label="管理番号1"
-    ></button>
+		<form onsubmit={startMatching}>
+			<label for="student-id">参加者ID（学籍番号）</label>
+			<div class="input-wrap">
+				<input
+					id="student-id"
+					bind:value={studentId}
+					autocomplete="off"
+					autocapitalize="characters"
+					pattern="[A-Za-z0-9]+"
+					placeholder="学籍番号"
+					aria-describedby="input-hint error-message"
+					required
+				/>
+			</div>
+			<p id="input-hint" class="hint">英数字で入力してください</p>
+			<p id="error-message" class="error" aria-live="polite">{errorMessage}</p>
+			<button type="submit">マッチングへ <span aria-hidden="true">→</span></button>
+		</form>
 
-    <button
-      class={`management-button management-2 ${managementNumber === 2 ? 'selected' : ''}`}
-      onclick={() => selectManagementNumber(2)}
-      aria-label="管理番号2"
-    ></button>
-
-    <button
-      class={`management-button management-3 ${managementNumber === 3 ? 'selected' : ''}`}
-      onclick={() => selectManagementNumber(3)}
-      aria-label="管理番号3"
-    ></button>
-
-    <button
-      class={`management-button management-4 ${managementNumber === 4 ? 'selected' : ''}`}
-      onclick={() => selectManagementNumber(4)}
-      aria-label="管理番号4"
-    ></button>
-
-    <!-- 対戦開始ボタン -->
-    <a
-      href="/matching"
-      class="start-button"
-      aria-label="対戦開始"
-    ></a>
-  </div>
-</div>
+		<div class="sequence-note">
+			<p>最初の対戦は管理番号 <strong>1</strong> から始まります</p>
+		</div>
+	</section>
+	<footer>6 × 6 OTHELLO MATCH</footer>
+</main>
 
 <style>
-  /* ★ スマホ誤操作防止 */
-  :global(html),
-  :global(body) {
-    margin: 0;
-    padding: 0;
-    width: 100%;
-    height: 100%;
-    overflow: hidden;
-    touch-action: none;
-    -webkit-user-select: none;
-    user-select: none;
-  }
-
-  :global(body) {
-    background: #000;
-  }
-
-  .fade-in {
-    animation: fadeIn 1.2s ease forwards;
-  }
-
-  @keyframes fadeIn {
-    from { opacity: 0; }
-    to { opacity: 1; }
-  }
-
-  .home {
-    width: 100vw;
-    height: 100vh;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    background: #000;
-  }
-
-  .screen {
-    position: relative;
-    width: min(100vw, 66.6667vh);
-    height: min(100vh, 150vw);
-    aspect-ratio: 2 / 3;
-  }
-
-  .background-image {
-    position: absolute;
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-    user-select: none;
-    pointer-events: none;
-  }
-
-  .management-button,
-  .start-button {
-    position: absolute;
-    padding: 0;
-    background: transparent;
-    border: none;
-    cursor: pointer;
-    z-index: 10;
-  }
-
-  .management-1 {
-    left: 17.6%;
-    top: 77.1%;
-    width: 16.9%;
-    height: 6.5%;
-  }
-
-  .management-2 {
-    left: 35.9%;
-    top: 77.1%;
-    width: 14.8%;
-    height: 6.5%;
-  }
-
-  .management-3 {
-    left: 52.1%;
-    top: 77.1%;
-    width: 14.4%;
-    height: 6.5%;
-  }
-
-  .management-4 {
-    left: 67.8%;
-    top: 77.1%;
-    width: 14.6%;
-    height: 6.5%;
-  }
-
-  .management-button.selected {
-    outline: 2px solid #f0c75e;
-    outline-offset: -2px;
-    border-radius: 8px;
-    box-shadow:
-      0 0 8px rgba(240, 199, 94, 0.9),
-      0 0 18px rgba(240, 199, 94, 0.6);
-    background: rgba(255, 255, 255, 0.05);
-  }
-
-  .management-button:hover {
-    background: rgba(255, 255, 255, 0.06);
-  }
-
-  .start-button {
-    left: 15.5%;
-    top: 85.4%;
-    width: 69%;
-    height: 9.6%;
-    border-radius: 30px;
-  }
-
-  .start-button:hover {
-    background: rgba(255, 255, 255, 0.06);
-  }
-
-  .start-button:active {
-    background: rgba(0, 0, 0, 0.12);
-  }
+	:global(*) { box-sizing: border-box; }
+	:global(html), :global(body) { margin: 0; min-height: 100%; background: #fff; }
+	:global(body) { font-family: Arial, "Noto Sans JP", "Yu Gothic", sans-serif; color: #222; }
+	:global(button), :global(input) { font: inherit; }
+	.home { min-height: 100svh; display: grid; place-items: center; padding: 24px; background: #fff; }
+	.card { width: min(100%, 440px); padding: 28px; border: 1px solid #ddd; border-radius: 8px; background: #fff; }
+	h1 { margin: 0 0 10px; font-size: 28px; }
+	.description { margin: 0; color: #555; font-size: 14px; line-height: 1.7; }
+	form { margin-top: 28px; }
+	label { display: block; margin-bottom: 8px; font-size: 14px; font-weight: 700; }
+	.input-wrap { position: relative; }
+	input { width: 100%; height: 48px; padding: 0 12px; border: 1px solid #aaa; border-radius: 4px; background: #fff; color: #222; font-size: 16px; }
+	input:focus { outline: 2px solid #555; outline-offset: 1px; }
+	.hint { margin: 7px 0 0; color: #666; font-size: 12px; }
+	.error { min-height: 20px; margin: 7px 0 0; color: #b00020; font-size: 12px; }
+	button { width: 100%; min-height: 48px; margin-top: 10px; border: 0; border-radius: 4px; background: #333; color: #fff; font-weight: 700; cursor: pointer; }
+	button:hover { background: #111; }
+	.sequence-note { margin-top: 22px; padding-top: 16px; border-top: 1px solid #ddd; color: #555; font-size: 13px; }
+	.sequence-note p { margin: 0; }
+	footer { margin-top: 16px; color: #777; font-size: 11px; }
 </style>
