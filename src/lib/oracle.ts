@@ -6,12 +6,12 @@ export let pruneCount = 0;
 
 // 6x6用位置評価テーブル
 const positionWeight = [
-  [  50,   1,  3,  3,   1,  50 ],
+  [ 500,   1,  3,  3,   1, 500 ],
   [   1,  -3,  5,  5,  -3,   1 ],
   [   3,   5,  0,  0,   5,   3 ],
   [   3,   5,  0,  0,   5,   3 ],
   [   1,  -3,  5,  5,  -3,   1 ],
-  [  50,   1,  3,  3,   1,  50 ]
+  [ 500,   1,  3,  3,   1, 500 ]
 ];
 
 const getTurn = (moveCount: number): Disc =>
@@ -143,10 +143,9 @@ export const alphabeta = (
 
     for (const [x, y] of placeables) {
       const { newBB } = applyMoveBit(bb, x, y, turn);
-      const posScore = 
-        moveCount <= 20
-          ? positionWeight[y][x] // 今打つ手の位置評価
-          : 0; // 終盤は位置評価を無視する
+      let posScore = positionWeight[y][x]; // 今打つ手の位置評価
+      if (moveCount >= 20 && positionWeight[y][x] != 500)
+        posScore = 0;
 
       const result = alphabeta(
         newBB,
@@ -182,10 +181,9 @@ export const alphabeta = (
 
     for (const [x, y] of placeables) {
       const { newBB } = applyMoveBit(bb, x, y, turn);
-      const posScore = 
-        moveCount <= 20
-          ? positionWeight[y][x] // 今打つ手の位置評価
-          : 0; // 終盤は位置評価を無視する
+      let posScore = positionWeight[y][x]; // 今打つ手の位置評価
+      if (moveCount >= 20 && positionWeight[y][x] != 500)
+        posScore = 0;
 
       const result = alphabeta(
         newBB,
